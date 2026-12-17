@@ -7,20 +7,16 @@ RUN trust extract --overwrite --format=pem-bundle --filter="pkcs11:object=emSign
     trust extract --overwrite --format=pem-bundle --filter="pkcs11:object=Comodo%20AAA%20Services%20root;type=cert" /etc/pki/ca-trust/source/blocklist/Comodo_AAA_Services_root.pem && \
     update-ca-trust extract && \
     ! trust list --filter=ca-anchors | grep -E "label: (emSign ECC Root CA - G3|Comodo AAA Services root)$"
-RUN yum install -y tar net-tools curl vim unzip less libevent-devel openssl-devel python-devel libtool git patch make gcc wget jq --allowerasing
+RUN yum install -y tar net-tools curl vim unzip less libevent-devel openssl-devel libtool git make gcc wget jq --allowerasing
 
 # Install pandoc
 RUN ARCH="" && if [ "$(uname -m)" = "x86_64" ]; then ARCH='amd64'; else ARCH='arm64'; fi && export ${ARCH} && \
     wget https://github.com/jgm/pandoc/releases/download/3.1.6.2/pandoc-3.1.6.2-linux-${ARCH}.tar.gz && \
     tar xvzf ./pandoc-3.1.6.2-linux-${ARCH}.tar.gz --strip-components 1 -C /usr/local
+# Stock PgBouncer: the pgbouncer-rr patch does not apply past 1.24, and its routing was unused.
 RUN git clone https://github.com/pgbouncer/pgbouncer.git && \
     cd pgbouncer && \
-    git checkout -b pgbouncer-1.24 tags/pgbouncer_1_24_1 && \
-    cd .. && \
-    git clone https://github.com/awslabs/pgbouncer-rr-patch.git && \
-    cd pgbouncer-rr-patch && \
-    ./install-pgbouncer-rr-patch.sh ../pgbouncer && \
-    cd ../pgbouncer && \
+    git checkout -b pgbouncer-1.26 tags/pgbouncer_1_26_2 && \
     git submodule init && \
     git submodule update && \
     ./autogen.sh && \
@@ -39,7 +35,6 @@ WORKDIR /home/pgbouncer
 COPY ./start.sh /start.sh
 COPY ./pub_metrics.sh /pub_metrics.sh
 COPY ./adaptivepgbouncer.sh /adaptivepgbouncer.sh
-COPY ./routing_rules.py /home/pgbouncer/
 
 # The Deployment preStop hook runs ./pre-stop.sh from the WORKDIR to drain
 # connections before shutdown. Without this COPY the hook fails with
